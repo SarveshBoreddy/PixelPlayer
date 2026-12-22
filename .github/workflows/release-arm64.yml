@@ -36,15 +36,16 @@ jobs:
         uses: android-actions/setup-android@v3
 
       # 5. Install required Android SDK and NDK
-      - name: Install Android components
+      
+      - name: Install Android SDK components
         run: |
+          yes | sdkmanager --licenses
+
           sdkmanager --install \
             "platforms;android-37.0" \
             "build-tools;37.0.0" \
             "platform-tools" \
             "ndk;27.2.12479018"
-
-          yes | sdkmanager --licenses
 
       # 6. Restore your signing keystore
       - name: Configure release signing
