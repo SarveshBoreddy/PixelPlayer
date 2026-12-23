@@ -7,7 +7,6 @@
     <string name="action_export">Eksporter</string>
     <string name="action_merge">Slå sammen</string>
     <string name="action_play_all">Spill alle</string>
-    <string name="action_queue_next">Neste</string>
     <string name="action_rename">Gi nytt navn</string>
     <string name="action_save">Lagre</string>
     <string name="action_undo">Angre</string>
@@ -26,7 +25,6 @@
     <string name="cd_cover_art_preview">Forhåndsvisning av nytt cover</string>
     <string name="cd_current_song_cover_art">Gjeldende sangcover</string>
     <string name="cd_delete_all_songs">Slett alle</string>
-    <string name="cd_details_tab">Detaljer</string>
     <string name="cd_disc_number_icon">Disknummer</string>
     <string name="cd_drag_handle">Drahåndtak</string>
     <string name="cd_duration_icon">Varighet</string>
@@ -51,8 +49,8 @@
     <string name="cd_provider_icon">Leverandør</string>
     <string name="cd_remove_from_favorites">Fjern fra favoritter</string>
     <string name="cd_repeat">Gjenta</string>
-    <string name="cd_replaygain_album">ReplayGain album</string>
-    <string name="cd_replaygain_track">ReplayGain spor</string>
+    <string name="cd_replaygain_album">ReplayGain-album</string>
+    <string name="cd_replaygain_track">ReplayGain-spor</string>
     <string name="cd_reset">Tilbakestill</string>
     <string name="cd_search_lyrics_lrclib">Søk etter sangtekster på lrclib.net</string>
     <string name="cd_share_all">Del alle</string>
@@ -62,7 +60,7 @@
     <string name="cd_show_metadata_info">Vis informasjon</string>
     <string name="cd_song_title_icon">Tittel</string>
     <string name="cd_track_number_icon">Spornummer</string>
-    <string name="cd_unlike_all">Fjern liker-markering på alle</string>
+    <string name="cd_unlike_all">Fjern liker fra alle</string>
     <string name="create_playlist_dialog_title">Ny spilleliste</string>
     <string name="create_playlist_name_label">Spillelistenavn</string>
     <string name="create_playlist_name_placeholder">Min spilleliste</string>
@@ -98,14 +96,10 @@
     <string name="lyrics_more_keep_screen_on">Hold skjermen på</string>
     <string name="lyrics_more_show_romanization">Vis romanisering</string>
     <string name="lyrics_more_show_translations">Vis oversettelser</string>
-    <string name="multi_selection_playlists_count_upper">%1$d SPILLELISTER</string>
-    <string name="multi_selection_genres_count_upper">%1$d SJANGERE</string>
-    <string name="multi_selection_genres_queue_hint">Utfør gruppehandlinger på alle sanger i disse sjangerne.</string>
-    <string name="multi_selection_selected">valgt</string>
-    <string name="multi_selection_songs_count_upper">%1$d SANGER</string>
+    <string name="multi_selection_genres_queue_hint">Utfør massehandlinger på alle sanger i disse sjangerne.</string>
     <string name="no_internet_dialog_message">Dette innholdet krever internettforbindelse. Vennligst sjekk nettverksinnstillingene dine og prøv igjen.</string>
     <string name="no_internet_dialog_title">Ingen internettforbindelse</string>
-    <string name="offline_screen_message">Vennligst sjekk internettforbindelsen din for å få tilgang til dette innholdet.</string>
+    <string name="offline_screen_message">Vennligst sjekk internettforbindelsen din og prøv igjen for å få tilgang til dette innholdet.</string>
     <string name="offline_screen_title">Du er offline</string>
     <string name="placeholder_replaygain_album_example">-8.20</string>
     <string name="placeholder_replaygain_track_example">-6.50</string>
@@ -141,12 +135,9 @@
     <string name="song_info_ringtone_local_only">Kun lokale sanger kan brukes som ringetoner.</string>
     <string name="song_info_ringtone_missing_file">Kunne ikke klargjøre denne lydfilen som ringetone.</string>
     <string name="song_info_ringtone_permission_missing">Endre systeminnstillinger ble ikke aktivert.</string>
-    <string name="song_info_set_as_short">Angi som</string>
     <string name="song_info_share_chooser_title">Del sangfil via</string>
     <string name="song_info_tab_details">Detaljer</string>
-    <string name="song_info_tab_info_badge">INFO</string>
     <string name="song_info_tab_options">Alternativer</string>
-    <string name="song_info_tab_options_badge">ALTERNATIVER</string>
     <string name="song_info_tone_alarm_label">alarmlyd</string>
     <string name="song_info_tone_alarm_subtitle">Klokkealarmer</string>
     <string name="song_info_tone_alarm_title">Alarmlyd</string>

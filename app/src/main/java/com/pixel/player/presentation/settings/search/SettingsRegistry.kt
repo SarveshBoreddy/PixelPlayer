@@ -445,7 +445,7 @@ object SettingsRegistry {
                 id = "accounts_listenbrainz",
                 itemKey = "item_accounts_listenbrainz",
                 titleRes = R.string.accounts_listenbrainz_title,
-                subtitleStatic = "Scrobble your listens to ListenBrainz",
+                subtitleRes = R.string.accounts_listenbrainz_search_subtitle,
                 category = SettingsCategory.LIBRARY,
                 subscreenRoute = Screen.Accounts.createRoute(),
                 type = SettingType.NAVIGABLE_CARD,
@@ -624,6 +624,18 @@ object SettingsRegistry {
                 keywordsStatic = listOf("player theme", "album art", "dynamic colors", "now playing")
             ),
             SettingSpec(
+                id = "appearance_player_cover_background",
+                itemKey = "item_appearance_player_cover_background",
+                titleRes = R.string.setting_player_cover_background_title,
+                subtitleRes = R.string.setting_player_cover_background_subtitle,
+                category = SettingsCategory.APPEARANCE,
+                subscreenRoute = Screen.NowPlayingSettings.createRoute(),
+                type = SettingType.SWITCH,
+                keywordsStatic = listOf("blur", "blurred background", "cover art", "album art", "now playing"),
+                getValue = { it.blurPreferences.playerCoverBackground },
+                onToggle = { viewModel, checked -> viewModel.setPlayerCoverBackground(checked) }
+            ),
+            SettingSpec(
                 id = "appearance_show_player_file_info",
                 itemKey = "item_appearance_show_player_file_info",
                 titleRes = R.string.setcat_show_player_file_info_title,
@@ -644,6 +656,19 @@ object SettingsRegistry {
                 subscreenRoute = Screen.NowPlayingSettings.createRoute(),
                 type = SettingType.NAVIGABLE_CARD,
                 keywordsStatic = listOf("play button", "pause button", "shape", "cookie", "spin", "morph")
+            ),
+            SettingSpec(
+                id = "now_playing_player_buttons",
+                itemKey = "item_now_playing_player_buttons",
+                titleRes = R.string.setting_player_buttons_title,
+                subtitleRes = R.string.setting_player_buttons_desc,
+                category = SettingsCategory.APPEARANCE,
+                subscreenRoute = Screen.NowPlayingSettings.createRoute(),
+                type = SettingType.NAVIGABLE_CARD,
+                keywordsStatic = listOf(
+                    "buttons", "toolbar", "reorder", "hide", "customize", "shuffle", "repeat", "favorite",
+                    "lyrics", "queue", "sleep timer", "equalizer"
+                )
             ),
             SettingSpec(
                 id = "now_playing_mini_player_progress",

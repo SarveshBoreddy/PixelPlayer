@@ -22,6 +22,7 @@ import com.pixel.player.data.preferences.CarouselStyle
 import com.pixel.player.data.preferences.MiniPlayerProgressStyle
 import com.pixel.player.data.preferences.NowPlayingControlsPreferences
 import com.pixel.player.data.preferences.PlayPauseShapeStyle
+import com.pixel.player.data.preferences.PlayerToolbarButton
 import com.pixel.player.data.preferences.ShuffleMode
 import com.pixel.player.data.preferences.LibraryNavigationMode
 import com.pixel.player.data.preferences.PreviousButtonBehavior
@@ -39,6 +40,7 @@ import com.pixel.player.data.preferences.ThemePreset
 import com.pixel.player.data.preferences.InterfaceAppearance
 import com.pixel.player.data.preferences.UserPreferencesRepository
 import com.pixel.player.utils.FolderArtworkSettingsCoordinator
+import com.pixel.player.utils.userText
 import com.pixel.player.data.preferences.AlbumArtQuality
 import com.pixel.player.data.preferences.AlbumArtColorAccuracy
 import com.pixel.player.data.preferences.AlbumArtPaletteStyle
@@ -842,6 +844,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { themePreferencesRepository.setNavigationBlur(enabled) }
     }
 
+    fun setPlayerCoverBackground(enabled: Boolean) {
+        viewModelScope.launch { themePreferencesRepository.setPlayerCoverBackground(enabled) }
+    }
+
     fun setAlbumArtPaletteStyle(style: AlbumArtPaletteStyle) {
         viewModelScope.launch {
             themePreferencesRepository.setAlbumArtPaletteStyle(style)
@@ -1418,6 +1424,18 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setPlayerToolbarButtons(buttons: List<PlayerToolbarButton>) {
+        viewModelScope.launch {
+            userPreferencesRepository.setPlayerToolbarButtons(buttons)
+        }
+    }
+
+    fun resetPlayerToolbarButtons() {
+        viewModelScope.launch {
+            userPreferencesRepository.resetPlayerToolbarButtons()
+        }
+    }
+
     fun setAutoplayOnSkip(enabled: Boolean) {
         viewModelScope.launch {
             userPreferencesRepository.setAutoplayOnSkip(enabled)
@@ -1480,8 +1498,8 @@ class SettingsViewModel @Inject constructor(
                 operation = BackupOperationType.EXPORT,
                 step = 0,
                 totalSteps = 1,
-                title = context.getString(R.string.backup_progress_preparing_backup),
-                detail = context.getString(R.string.backup_progress_starting_backup_task),
+                title = userText(R.string.backup_progress_preparing_backup),
+                detail = userText(R.string.backup_progress_starting_backup_task),
             )
             val result = backupManager.export(uri, sections, passphrase) { progress ->
                 _dataTransferProgress.value = progress
@@ -1492,7 +1510,7 @@ class SettingsViewModel @Inject constructor(
                     _dataTransferEvents.send(
                         context.getString(
                             R.string.export_failed_format,
-                            it.localizedMessage ?: context.getString(R.string.error_unknown),
+                            it.userText(fallback = R.string.error_unknown).resolve(context),
                         ),
                     )
                 },
@@ -1542,7 +1560,7 @@ class SettingsViewModel @Inject constructor(
                             _dataTransferEvents.send(
                                 context.getString(
                                     R.string.backup_invalid_format,
-                                    error.localizedMessage ?: context.getString(R.string.error_unknown),
+                                    error.userText(fallback = R.string.error_unknown).resolve(context),
                                 ),
                             )
                             _uiState.update { it.copy(isInspectingBackup = false) }
@@ -1580,8 +1598,8 @@ class SettingsViewModel @Inject constructor(
                 operation = BackupOperationType.IMPORT,
                 step = 0,
                 totalSteps = 1,
-                title = context.getString(R.string.backup_progress_preparing_restore),
-                detail = context.getString(R.string.backup_progress_starting_task),
+                title = userText(R.string.backup_progress_preparing_restore),
+                detail = userText(R.string.backup_progress_starting_task),
             )
             val result = backupManager.restore(uri, plan) { progress ->
                 _dataTransferProgress.value = progress
@@ -1592,7 +1610,7 @@ class SettingsViewModel @Inject constructor(
                     syncManager.sync()
                 }
                 is RestoreResult.PartialFailure -> {
-                    val failedNames = result.failed.entries.joinToString { "${it.key.label}: ${it.value}" }
+                    val failedNames = result.failed.entries.joinToString { "${context.getString(it.key.labelRes)}: ${it.value.resolve(context)}" }
                     _dataTransferEvents.send(
                         context.getString(R.string.restore_partial_unresolved_format, failedNames),
                     )
@@ -1601,7 +1619,7 @@ class SettingsViewModel @Inject constructor(
                     }
                 }
                 is RestoreResult.TotalFailure -> {
-                    _dataTransferEvents.send(context.getString(R.string.restore_failed_format, result.error))
+                    _dataTransferEvents.send(context.getString(R.string.restore_failed_format, result.error.resolve(context)))
                 }
             }
             delay(300)

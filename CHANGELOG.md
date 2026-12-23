@@ -5,6 +5,7 @@ This changelog follows the PixelPlayerOSS codebase into PixelPlayer.
 ## [Unreleased]
 
 ### Added
+- "Blurred cover background" (Settings › Appearance › Now Playing, off by default) shows the song's cover, blurred, behind the full player. Its brightness follows the player's theme, so text stays readable on any cover.
 - Android Auto: browse Recently played, Liked Songs, playlists, albums, artists and songs (including Navidrome/Subsonic and Jellyfin), search, and "play …" voice requests. Only Android Auto, car media hosts and system controls can browse the library; other apps keep standard playback controls. See the README for setup on GrapheneOS and other devices where PixelPlayer isn't installed from Google Play.
 - The system media resume card and a headset Play button pick up your last queue after the app was closed.
 - Playlists can have their own equalizer preset: open the playlist's options and choose "Equalizer preset". It plays while the playlist does, and your own equalizer comes back afterwards. The equalizer screen shows when a playlist preset is active and can switch back to your settings.
@@ -20,7 +21,7 @@ This changelog follows the PixelPlayerOSS codebase into PixelPlayer.
 - Album and artist pages use a side-by-side layout on tablets and unfolded foldables in landscape, and a centred column in portrait. The Shuffle and Play buttons no longer stretch across tablet screens.
 - Search inside a playlist: a search button by the mini player filters songs by title, artist or album. Turn it off from the playlist options.
 - When a song's embedded lyrics can't be read, PixelPlayer asks once whether to look online or stay offline and remembers the answer (Lyrics settings › "When embedded lyrics can't be read"). Lyrics settings show a live preview of the font size.
-- The equalizer editor has Undo, Reset curve, tap a band's value to reset it, and hold-to-compare to hear the music without effects.
+- The equalizer is one curve with all ten bands: drag a handle to change it, double-tap a band to reset it, or open "All bands" for full-size sliders. Undo, hold Compare to hear the music without effects, and pick presets from the row below; saved presets you pin appear there too. Screen readers and keyboards can change every band. Virtualizer and Loudness moved to Advanced audio, and the media volume slider is gone. Changes are heard sooner while an equalizer screen is open.
 - Settings search remembers your last six searches and suggests settings before you type.
 - "Circular queue playback": when the queue ends, or you press Next on the last song, playback continues from the first song, with crossfade if it's on.
 - Predictive back follows your finger: the screen shrinks toward the edge you swipe from while the screen behind zooms in under a tint. With system animations off, screens fade in place.
@@ -44,7 +45,7 @@ This changelog follows the PixelPlayerOSS codebase into PixelPlayer.
 - Headphone correction with about 8,800 AutoEq profiles (search by model), parametric EQ with up to 16 peaking/shelf filters and a preamp, crossfeed (Light / Medium / Strong) and a night mode compressor, in the new Advanced audio screen.
 - Skip silence, A-B repeat (from the playback speed sheet or by long-pressing the seek bar times), loudness analysis for songs without ReplayGain tags (EBU R128, in the background while charging or on demand), and rhythm haptics on supported Android 12+ phones.
 - Seek bar styles: Wavy, Waveform (bars that follow the song's loudness, for local and downloaded songs) and Flat.
-- The play button changes shape with playback in the full and mini player (pill, rounded square or cookie, with an optional slow spin). The full player shows where the music is playing from (tap to open it), the current audio output, and an audio quality chip ("FLAC 24/96") that opens codec, bitrate, sample rate, bit depth, channels and file path. Shuffle, repeat, favourite, lyrics, queue, sleep timer and equalizer are one connected toolbar. Double-tap the sides of the artwork to seek 10 seconds. "Mini player progress": ring, fill, line or off.
+- The play button changes shape with playback in the full and mini player (pill, rounded square or cookie, with an optional slow spin). The full player shows where the music is playing from (tap to open it), the current audio output, and an audio quality chip ("FLAC 24/96") that opens codec, bitrate, sample rate, bit depth, channels and file path. Shuffle, repeat, favourite, lyrics and queue are one connected toolbar, with the sleep timer and equalizer in its ⋯ menu; choose which buttons show and their order in "Player buttons" on the Now Playing settings page. Double-tap the sides of the artwork to seek 10 seconds. "Mini player progress": ring, fill, line or off.
 - Album, artist, playlist and genre pages have a "Play ▾" split button with Play next, Add to queue, Start radio and Add to playlist. Home shows "Jump back in" and a "Continue listening" card, the Playlists tab has a + menu (New playlist, Smart mix, Import M3U, Export all), the library shows a scan status chip, and the playing song shows animated bars in lists.
 - Share lyrics as an image (pick up to 6 lines), share a song card from song options, and share a listening receipt from Stats, in six card styles as a story, portrait or square.
 - A Lyrics home-screen widget with the current and next synced line, and a "Now playing" pill widget in 2×1 and 4×1 sizes.
@@ -79,6 +80,13 @@ This changelog follows the PixelPlayerOSS codebase into PixelPlayer.
 - The Playlists tab creates and imports playlists from its + menu; settings screens are width-limited on wide screens; the output chip reads "This tablet" or "This device" off phones.
 
 ### Fixed
+- Texts that stayed in English in every language are translated: backup sections, progress and problems, Jellyfin sign-in and sync, Accounts, Recently Played ranges, lyrics import and song sharing. Backup dates follow your language's format, and messages explain what to do instead of quoting technical errors.
+- The player and its lyrics stay dark in the dark and AMOLED themes when your system colors are grayscale, instead of turning light gray.
+- Genre pages show the artist image you picked, and songs by several artists show the first artist's image that is available.
+- Daily Mix and Your Mix leave out songs in excluded folders as soon as you exclude them, instead of keeping them until a library scan finishes.
+- All 15 translations are complete, including Brazilian Portuguese, and about 1,400 wrong or unclear texts in them are corrected.
+- The progress bar on the lyrics screen follows the song again instead of staying at 0:00, or where you last dragged it.
+- Animated lyrics move smoothly: the sung line arrives right away with the lines below following one after another, words rise gently as they are sung instead of popping, held words glow, and a finished line fades out. Lines no longer jump when an instrumental break starts or ends, turn bold and rewrap as they are sung, or run words together.
 - Playback no longer stops or skips when the audio output fails briefly (Bluetooth disconnect, audio route change, offload error); the track continues where it was. The 32-bit float output switches to standard output if it fails, and while speed or pitch is changed, so speed changes work in that mode.
 - Starting a long queue no longer briefly shortens the queue shown in the player.
 - Player colours no longer show the previous song's palette after quick skips, the first song after launch uses your chosen palette style, and changing the style restyles album cards, lists and genres too.
@@ -89,6 +97,9 @@ This changelog follows the PixelPlayerOSS codebase into PixelPlayer.
 - Grabbing the queue sheet while it is closing keeps it open.
 - Listening history, Daily Mix stats and cached lyrics saved by earlier releases keep loading after updates.
 - Turning shuffle off on a long queue no longer restarts the current song.
+- Changing the queue or shuffle during a crossfade no longer cuts a long queue down to 200 songs or fewer. Pausing during the crossfade keeps the change.
+- Turning shuffle on or off near the end of a song no longer cuts the audio several times, restarts the player or leaves playback stopped at the end of the song.
+- Turning shuffle off keeps songs you added to the queue and leaves out the ones you removed. A radio keeps adding songs after you turn shuffle on.
 - Word-by-word TTML lyrics no longer run words together when the file puts spaces or line breaks between words.
 - Embedded lyrics saved under tags such as `LYRICS:ENG` or `LYRICS-ENG` are found. Embedded lyrics stored as JSON, other XML or damaged data are no longer shown as raw text; the app looks for lyrics elsewhere instead.
 - When a phone's built-in decoder fails partway through an ALAC or Dolby (E-AC-3, E-AC-3 JOC) track, playback continues from the same position with the bundled decoder instead of skipping the song. Device capabilities list AC-3, E-AC-3 and E-AC-3 JOC separately.

@@ -29,7 +29,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
-import androidx.compose.material3.ripple
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -89,6 +88,7 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -117,12 +117,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.HighQuality
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.pixel.player.presentation.viewmodel.AudioBookmarksViewModel
@@ -142,6 +136,7 @@ import com.pixel.player.data.preferences.CarouselStyle
 import com.pixel.player.data.preferences.FullPlayerLoadingTweaks
 import com.pixel.player.data.preferences.NowPlayingControlsPreferences
 import com.pixel.player.data.preferences.PlayPauseShapeStyle
+import com.pixel.player.data.preferences.PlayerToolbarButton
 import com.pixel.player.presentation.components.AlbumCarouselSection
 import com.pixel.player.presentation.components.AutoScrollingTextOnDemand
 import com.pixel.player.presentation.components.LocalMaterialTheme
@@ -160,6 +155,7 @@ import com.pixel.player.utils.ValidatedLyricsImport
 import com.pixel.player.utils.formatDuration
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -340,7 +336,7 @@ fun FullPlayerContent(
                             is LyricsImportValidationResult.Valid -> validation.value
                             is LyricsImportValidationResult.Invalid -> {
                                 playerViewModel.sendToast(
-                                    LyricsImportSecurity.messageFor(validation.reason)
+                                    context.getString(LyricsImportSecurity.messageFor(validation.reason))
                                 )
                                 return@launch
                             }
@@ -348,7 +344,7 @@ fun FullPlayerContent(
 
                         val currentSongId = currentSong?.id?.toLongOrNull()
                         if (currentSongId == null) {
-                            playerViewModel.sendToast("No song selected for lyrics import.")
+                            playerViewModel.sendToast(context.getString(R.string.lyrics_import_error_no_song))
                             return@launch
                         }
 
@@ -357,7 +353,7 @@ fun FullPlayerContent(
                         showLyricsSheet = true
                     } catch (e: Exception) {
                         Timber.e(e, "Error reading imported lyrics file")
-                        playerViewModel.sendToast("Error reading file.")
+                        playerViewModel.sendToast(context.getString(R.string.lyrics_import_error_read))
                     }
                 }
             }
@@ -369,7 +365,10 @@ fun FullPlayerContent(
     val playerOnBaseColor = LocalMaterialTheme.current.onPrimaryContainer
     val playerAccentColor = LocalMaterialTheme.current.primary
     val playerOnAccentColor = LocalMaterialTheme.current.onPrimary
-    val transportPlayPauseColors = expressivePlayPauseButtonColors(LocalMaterialTheme.current)
+    val transportPlayPauseColors = playPauseButtonColors(
+        colorScheme = LocalMaterialTheme.current,
+        background = LocalMaterialTheme.current.primaryContainer
+    )
     val transportSkipColors = expressiveSkipButtonColors(LocalMaterialTheme.current)
     val transportSkipButtonColors = TransportButtonColors(
         container = playerAccentColor,
@@ -681,6 +680,7 @@ fun FullPlayerContent(
             onRepeatToggle = onRepeatToggle,
             onFavoriteToggle = onFavoriteToggle,
             playPauseShapeStyle = nowPlayingControls.playPauseShapeStyle,
+            toolbarButtons = nowPlayingControls.toolbarButtons,
             spinAllowed = allowRealtimeUpdates,
             onLyricsClick = onLyricsClick,
             isLyricsActive = isFoldableTwoPane && foldableRightPane == FoldableRightPane.LYRICS,
@@ -1061,16 +1061,18 @@ fun FullPlayerContent(
 
     val artistPickerSheetState = rememberModalSheetState(skipPartiallyExpanded = true)
     if (showArtistPicker && currentSongArtists.isNotEmpty()) {
-        PlayerArtistPickerBottomSheet(
-            song = song,
-            artists = currentSongArtists,
-            sheetState = artistPickerSheetState,
-            onDismiss = { showArtistPicker = false },
-            onArtistClick = { artist ->
-                playerViewModel.triggerArtistNavigationFromPlayer(artist.id)
-                showArtistPicker = false
-            }
-        )
+        PlayerSheetTheme {
+            PlayerArtistPickerBottomSheet(
+                song = song,
+                artists = currentSongArtists,
+                sheetState = artistPickerSheetState,
+                onDismiss = { showArtistPicker = false },
+                onArtistClick = { artist ->
+                    playerViewModel.triggerArtistNavigationFromPlayer(artist.id)
+                    showArtistPicker = false
+                }
+            )
+        }
     }
 
     if (showAudioOutputSheet) {
@@ -1260,6 +1262,10 @@ private fun FullPlayerAlbumCoverSection(
     }
 }
 
+/** A live station has no queue order, repeat, lyrics or library favorite. */
+private val LiveStationToolbarButtons =
+    persistentListOf(PlayerToolbarButton.SLEEP_TIMER, PlayerToolbarButton.EQUALIZER)
+
 @Composable
 private fun FullPlayerControlsSection(
     loadingTweaks: FullPlayerLoadingTweaks,
@@ -1282,6 +1288,7 @@ private fun FullPlayerControlsSection(
     onRepeatToggle: () -> Unit,
     onFavoriteToggle: () -> Unit,
     playPauseShapeStyle: PlayPauseShapeStyle,
+    toolbarButtons: ImmutableList<PlayerToolbarButton>,
     spinAllowed: Boolean,
     onLyricsClick: () -> Unit,
     isLyricsActive: Boolean,
@@ -1292,9 +1299,7 @@ private fun FullPlayerControlsSection(
     onEqualizerClick: () -> Unit,
     isLiveStation: Boolean
 ) {
-    val stableControlAnimationSpec = remember {
-        tween<Float>(durationMillis = 240, easing = FastOutSlowInEasing)
-    }
+    val pressAnimationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val shouldDelay = loadingTweaks.delayAll || loadingTweaks.delayControls
 
     DelayedContent(
@@ -1328,7 +1333,7 @@ private fun FullPlayerControlsSection(
                 onPlayPause = onPlayPause,
                 onNext = onNext,
                 height = 80.dp,
-                pressAnimationSpec = stableControlAnimationSpec,
+                pressAnimationSpec = pressAnimationSpec,
                 releaseDelay = 220L,
                 playPauseShapeStyle = playPauseShapeStyle,
                 spinAllowed = spinAllowed,
@@ -1345,79 +1350,84 @@ private fun FullPlayerControlsSection(
             Spacer(modifier = Modifier.height(14.dp))
 
             val scheme = LocalMaterialTheme.current
+            val colors = remember(scheme) { PlayerToolbarColors(scheme) }
             val repeatMode = repeatModeProvider()
             val isFavorite = isFavoriteProvider()
-            val timerAction = PlayerToolbarAction(
-                icon = rememberVectorPainter(Icons.Rounded.Timer),
-                label = stringResource(R.string.presentation_batch_e_cd_sleep_timer),
-                checked = isTimerActive,
-                checkedContainerColor = scheme.secondaryFixed,
-                checkedContentColor = scheme.onSecondaryFixed,
-                onClick = onTimerClick
-            )
-            val equalizerAction = PlayerToolbarAction(
-                icon = rememberVectorPainter(Icons.Rounded.GraphicEq),
-                label = stringResource(R.string.settings_category_equalizer_title),
-                checked = false,
-                checkedContainerColor = scheme.primary,
-                checkedContentColor = scheme.onPrimary,
-                onClick = onEqualizerClick
-            )
-            // A live station has no queue order, repeat, lyrics or library favorite.
-            val actions = if (isLiveStation) persistentListOf(timerAction, equalizerAction) else persistentListOf(
-                PlayerToolbarAction(
-                    icon = painterResource(R.drawable.rounded_shuffle_24),
-                    label = stringResource(R.string.cd_shuffle),
-                    checked = isShuffleEnabledProvider(),
-                    enabled = !shuffleTransitionInProgress,
-                    checkedContainerColor = scheme.primaryFixed,
-                    checkedContentColor = scheme.onPrimaryFixed,
-                    onClick = onShuffleToggle
-                ),
-                PlayerToolbarAction(
-                    icon = painterResource(
-                        if (repeatMode == Player.REPEAT_MODE_ONE) R.drawable.rounded_repeat_one_24
-                        else R.drawable.rounded_repeat_24
-                    ),
-                    label = stringResource(R.string.cd_repeat),
-                    checked = repeatMode != Player.REPEAT_MODE_OFF,
-                    checkedContainerColor = scheme.secondaryFixed,
-                    checkedContentColor = scheme.onSecondaryFixed,
-                    onClick = onRepeatToggle
-                ),
-                PlayerToolbarAction(
-                    icon = painterResource(
-                        if (isFavorite) R.drawable.round_favorite_24 else R.drawable.rounded_favorite_24
-                    ),
-                    label = stringResource(R.string.cd_favorite),
-                    checked = isFavorite,
-                    checkedContainerColor = scheme.tertiaryFixed,
-                    checkedContentColor = scheme.onTertiaryFixed,
-                    onClick = onFavoriteToggle
-                ),
-                PlayerToolbarAction(
-                    icon = painterResource(R.drawable.rounded_lyrics_24),
-                    label = stringResource(R.string.presentation_batch_g_player_cd_lyrics),
-                    checked = isLyricsActive,
-                    checkedContainerColor = scheme.primary,
-                    checkedContentColor = scheme.onPrimary,
-                    onClick = onLyricsClick
-                ),
-                PlayerToolbarAction(
-                    icon = painterResource(R.drawable.rounded_queue_music_24),
-                    label = stringResource(R.string.presentation_batch_g_player_cd_queue),
-                    checked = isQueueActive,
-                    checkedContainerColor = scheme.primary,
-                    checkedContentColor = scheme.onPrimary,
-                    onClick = onQueueClick
-                ),
-                timerAction,
-                equalizerAction
-            )
+            val toolbarAction: @Composable (PlayerToolbarButton) -> PlayerToolbarAction = { button ->
+                val label = stringResource(button.labelRes)
+                when (button) {
+                    PlayerToolbarButton.SHUFFLE -> PlayerToolbarAction(
+                        icon = button.icon(),
+                        label = label,
+                        checked = isShuffleEnabledProvider(),
+                        enabled = !shuffleTransitionInProgress,
+                        checkedContainerColor = colors.primary.container,
+                        checkedContentColor = colors.primary.content,
+                        onClick = onShuffleToggle
+                    )
+                    PlayerToolbarButton.REPEAT -> PlayerToolbarAction(
+                        icon = if (repeatMode == Player.REPEAT_MODE_ONE) {
+                            painterResource(R.drawable.rounded_repeat_one_24)
+                        } else {
+                            button.icon()
+                        },
+                        label = label,
+                        checked = repeatMode != Player.REPEAT_MODE_OFF,
+                        checkedContainerColor = colors.secondary.container,
+                        checkedContentColor = colors.secondary.content,
+                        onClick = onRepeatToggle
+                    )
+                    PlayerToolbarButton.FAVORITE -> PlayerToolbarAction(
+                        icon = if (isFavorite) painterResource(R.drawable.round_favorite_24) else button.icon(),
+                        label = label,
+                        checked = isFavorite,
+                        checkedContainerColor = colors.tertiary.container,
+                        checkedContentColor = colors.tertiary.content,
+                        onClick = onFavoriteToggle
+                    )
+                    PlayerToolbarButton.LYRICS -> PlayerToolbarAction(
+                        icon = button.icon(),
+                        label = label,
+                        checked = isLyricsActive,
+                        checkedContainerColor = colors.primary.container,
+                        checkedContentColor = colors.primary.content,
+                        onClick = onLyricsClick
+                    )
+                    PlayerToolbarButton.QUEUE -> PlayerToolbarAction(
+                        icon = button.icon(),
+                        label = label,
+                        checked = isQueueActive,
+                        checkedContainerColor = colors.primary.container,
+                        checkedContentColor = colors.primary.content,
+                        onClick = onQueueClick
+                    )
+                    PlayerToolbarButton.SLEEP_TIMER -> PlayerToolbarAction(
+                        icon = button.icon(),
+                        label = label,
+                        checked = isTimerActive,
+                        checkedContainerColor = colors.secondary.container,
+                        checkedContentColor = colors.secondary.content,
+                        onClick = onTimerClick
+                    )
+                    PlayerToolbarButton.EQUALIZER -> PlayerToolbarAction(
+                        icon = button.icon(),
+                        label = label,
+                        checked = false,
+                        checkedContainerColor = colors.primary.container,
+                        checkedContentColor = colors.primary.content,
+                        onClick = onEqualizerClick
+                    )
+                }
+            }
+            val shownButtons = if (isLiveStation) LiveStationToolbarButtons else toolbarButtons
+            val menuButtons = remember(toolbarButtons, isLiveStation) {
+                if (isLiveStation) emptyList() else PlayerToolbarButton.entries - toolbarButtons.toSet()
+            }
             PlayerControlsToolbar(
-                actions = actions,
-                containerColor = scheme.onSurface.copy(alpha = 0.08f),
-                contentColor = scheme.onSurface,
+                actions = shownButtons.map { toolbarAction(it) }.toImmutableList(),
+                menuActions = menuButtons.map { toolbarAction(it) }.toImmutableList(),
+                containerColor = colors.container,
+                contentColor = colors.content,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 4.dp)
@@ -1940,21 +1950,7 @@ private fun PlayerProgressBarSection(
         kotlin.math.abs(reportedDuration - hintDuration) <= 1500L -> reportedDuration
         else -> minOf(reportedDuration, hintDuration)
     }
-    val audioMetaLabel = remember(showAudioFileInfo, audioQualityInfo) {
-        if (showAudioFileInfo) audioQualityInfo.chipLabel() else null
-    }
-    val isHiRes = audioQualityInfo.tier == AudioQualityTier.HI_RES_LOSSLESS
-    var displayAudioMetaLabel by remember(songId) { mutableStateOf<String?>(null) }
-    LaunchedEffect(songId, audioMetaLabel, showAudioFileInfo) {
-        if (!showAudioFileInfo) {
-            displayAudioMetaLabel = null
-        } else if (!audioMetaLabel.isNullOrBlank()) {
-            displayAudioMetaLabel = audioMetaLabel
-        } else {
-            kotlinx.coroutines.delay(500)
-            displayAudioMetaLabel = null
-        }
-    }
+    val shownAudioQuality = rememberSettledAudioQuality(audioQualityInfo, enabled = showAudioFileInfo)
     val durationForCalc = displayDurationValue.coerceAtLeast(1L)
     
     val (smoothProgressState, _) = rememberSmoothProgress(
@@ -2045,7 +2041,7 @@ private fun PlayerProgressBarSection(
                  ProgressPlaceholder(
                      color = placeholderColor,
                      onColor = placeholderOnColor,
-                     showAudioMetaChip = showAudioFileInfo && !displayAudioMetaLabel.isNullOrBlank()
+                     showAudioMetaChip = shownAudioQuality != null
                  )
              }
         }
@@ -2089,9 +2085,8 @@ private fun PlayerProgressBarSection(
                     duration = displayDurationValue,
                     isVisible = isVisible,
                     textColor = timeTextColor,
-                    audioMetaLabel = displayAudioMetaLabel,
-                    isHiRes = isHiRes,
-                    onAudioMetaClick = onAudioInfoClick,
+                    audioQuality = shownAudioQuality,
+                    onAudioQualityClick = onAudioInfoClick,
                     reserveChipTouchArea = showAudioFileInfo,
                     horizontalTrackInset = progressSectionHorizontalInset
                 )
@@ -2152,9 +2147,8 @@ private fun EfficientTimeLabels(
     duration: Long,
     isVisible: Boolean,
     textColor: Color,
-    audioMetaLabel: String?,
-    isHiRes: Boolean,
-    onAudioMetaClick: () -> Unit,
+    audioQuality: AudioQualityInfo?,
+    onAudioQualityClick: () -> Unit,
     reserveChipTouchArea: Boolean,
     horizontalTrackInset: Dp
 ) {
@@ -2177,7 +2171,7 @@ private fun EfficientTimeLabels(
             .padding(horizontal = horizontalTrackInset)
             // The chip's 48 dp touch area hangs below it; reserving it whenever file info is on
             // keeps the layout still while a song's label loads.
-            .then(if (reserveChipTouchArea) Modifier.heightIn(min = ChipTouchTargetHeight) else Modifier)
+            .then(if (reserveChipTouchArea) Modifier.heightIn(min = AudioQualityChipTouchHeight) else Modifier)
     ) {
         // Match the always-LTR seek bar: elapsed under its start, duration under its end.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -2203,62 +2197,17 @@ private fun EfficientTimeLabels(
             }
         }
 
-        if (!audioMetaLabel.isNullOrBlank()) {
-            val chipDescription = stringResource(R.string.player_audio_quality_chip_cd, audioMetaLabel)
-            val chipContentColor = textColor.copy(alpha = 0.96f)
-            val chipInteraction = remember { MutableInteractionSource() }
-            // The touch target is 48 dp tall and level with the timestamps at its top, so the
-            // pill keeps its small size and the timestamps stay on one line with it.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(horizontal = 58.dp)
-                    .heightIn(min = ChipTouchTargetHeight)
-                    .widthIn(min = ChipTouchTargetHeight)
-                    .clickable(
-                        interactionSource = chipInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onAudioMetaClick
-                    )
-                    .clearAndSetSemantics { contentDescription = chipDescription },
-                contentAlignment = Alignment.TopCenter
-            ) {
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(textColor.copy(alpha = 0.14f))
-                        .indication(chipInteraction, ripple())
-                        .padding(horizontal = 10.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (isHiRes) {
-                        Icon(
-                            imageVector = Icons.Rounded.HighQuality,
-                            contentDescription = null,
-                            tint = chipContentColor,
-                            modifier = Modifier
-                                .padding(end = 4.dp)
-                                .size(14.dp)
-                        )
-                    }
-                    Text(
-                        text = audioMetaLabel,
-                        color = chipContentColor,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 11.sp
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
+        // Level with the timestamps at its top, so they stay on one line with the pill.
+        AudioQualityChip(
+            quality = audioQuality,
+            contentColor = textColor,
+            onClick = onAudioQualityClick,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(horizontal = 58.dp)
+        )
     }
 }
-
-private val ChipTouchTargetHeight = 48.dp
 
 @Composable
 private fun DelayedContent(
@@ -2781,16 +2730,31 @@ private fun ControlsPlaceholder(color: Color, onColor: Color) {
     }
 }
 
-private data class TransportButtonColors(
+internal data class TransportButtonColors(
     val container: Color,
     val content: Color
 )
 
-private fun expressivePlayPauseButtonColors(colorScheme: ColorScheme): TransportButtonColors {
-    return TransportButtonColors(
-        container = colorScheme.tertiaryFixedDim,
-        content = colorScheme.onTertiaryFixed
-    )
+/** Below this contrast ratio two fills read as one surface. */
+private const val MIN_BUTTON_FILL_CONTRAST = 1.2f
+
+/**
+ * Colours of a play button that sits on [background]. The fixed tone is the default, but in a
+ * grayscale palette no hue separates it from a background of similar tone, which leaves only the
+ * icon visible. The first colour that stands out is used.
+ */
+internal fun playPauseButtonColors(colorScheme: ColorScheme, background: Color): TransportButtonColors = when {
+    standsOut(colorScheme.tertiaryFixedDim, background) ->
+        TransportButtonColors(colorScheme.tertiaryFixedDim, colorScheme.onTertiaryFixed)
+    standsOut(colorScheme.tertiary, background) ->
+        TransportButtonColors(colorScheme.tertiary, colorScheme.onTertiary)
+    else -> TransportButtonColors(colorScheme.primary, colorScheme.onPrimary)
+}
+
+private fun standsOut(fill: Color, background: Color): Boolean {
+    val first = fill.luminance() + 0.05f
+    val second = background.luminance() + 0.05f
+    return maxOf(first, second) / minOf(first, second) >= MIN_BUTTON_FILL_CONTRAST
 }
 
 private fun expressiveSkipButtonColors(colorScheme: ColorScheme): TransportButtonColors {
