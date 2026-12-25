@@ -5,8 +5,10 @@ package com.pixel.player.data.navidrome
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import com.pixel.player.data.preferences.CredentialPreferences
+import com.pixel.player.data.preferences.openCredentialPreferences
+import com.pixel.player.data.preferences.plainCredentialPreferences
+import com.pixel.player.data.preferences.putAll
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,14 +29,29 @@ class NavidromeAccountStore internal constructor(
     val prefs: SharedPreferences,
     private val clock: () -> Long = System::currentTimeMillis,
     /** Told whether any account is saved: once the store is open, and before the first account is written. */
-    private val onHasAccounts: (Boolean) -> Unit = {}
+    private val onHasAccounts: (Boolean) -> Unit = {},
+    /** What took the place of [prefs] while the encrypted file couldn't be opened; it is moved into [prefs]. */
+    plainPrefs: SharedPreferences? = null
 ) {
     @Inject
-    constructor(@ApplicationContext context: Context, presence: NavidromeAccountPresence) :
-        this(createCredentialPrefs(context), onHasAccounts = presence::update)
+    constructor(@ApplicationContext context: Context, presence: NavidromeAccountPresence) : this(
+        openCredentialPreferences(context, PREFS_NAME),
+        plainCredentialPreferences(context, PREFS_NAME),
+        presence
+    )
+
+    private constructor(
+        opened: CredentialPreferences,
+        plainPrefs: SharedPreferences,
+        presence: NavidromeAccountPresence
+    ) : this(
+        opened.prefs,
+        onHasAccounts = { hasAccounts -> if (hasAccounts || !opened.isFallback) presence.update(hasAccounts) },
+        plainPrefs = plainPrefs.takeUnless { opened.isFallback }
+    )
 
     private val lock = Any()
-    private val _accounts = MutableStateFlow(migrateAndLoad())
+    private val _accounts = MutableStateFlow(takeOver(plainPrefs, migrateAndLoad()))
 
     init {
         onHasAccounts(_accounts.value.isNotEmpty())
@@ -104,6 +121,39 @@ class NavidromeAccountStore internal constructor(
         return accounts
     }
 
+    /**
+     * Adds the accounts in [plainPrefs] to [accounts], with their sync state, and empties that file.
+     * An account in both was signed in to again because it seemed to be gone: the new sign-in
+     * counts, and the ids, name and folders it had before stay.
+     */
+    private fun takeOver(
+        plainPrefs: SharedPreferences?,
+        accounts: List<NavidromeAccountRecord>
+    ): List<NavidromeAccountRecord> {
+        val saved = plainPrefs?.all.orEmpty()
+        if (plainPrefs == null || saved.isEmpty()) return accounts
+        val merged = accounts.associateByTo(LinkedHashMap()) { it.id }
+        NavidromeAccountCodec.decode(saved[KEY_ACCOUNTS] as? String).forEach { added ->
+            merged[added.id] = merged[added.id]?.let { known ->
+                known.copy(
+                    credentials = added.credentials,
+                    authMethod = added.authMethod,
+                    capabilities = added.capabilities ?: known.capabilities,
+                    enabled = added.enabled,
+                    // Synced under other ids meanwhile: the library needs a full sync to get these back.
+                    lastFullSyncTime = if (known.legacyIds == added.legacyIds) added.lastFullSyncTime else 0L
+                )
+            } ?: added
+        }
+        val result = merged.values.toList()
+        val isMoved = prefs.edit()
+            .putAll(saved - KEY_ACCOUNTS)
+            .putString(KEY_ACCOUNTS, NavidromeAccountCodec.encode(result))
+            .commit()
+        if (isMoved) plainPrefs.edit(commit = true) { clear() }
+        return result
+    }
+
     private fun legacyAccount(): NavidromeAccountRecord? {
         val serverUrl = prefs.getString(LEGACY_SERVER_URL, null)?.takeIf { it.isNotBlank() } ?: return null
         val stored = NavidromeStoredAccount.restore(
@@ -137,31 +187,5 @@ class NavidromeAccountStore internal constructor(
             LEGACY_SERVER_URL, LEGACY_USERNAME, LEGACY_PASSWORD, LEGACY_AUTH_METHOD,
             LEGACY_CAPABILITIES, LEGACY_LAST_FULL_SYNC
         )
-
-        private fun createEncryptedPrefs(context: Context): SharedPreferences {
-            val masterKey = MasterKey.Builder(context)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                .build()
-            return EncryptedSharedPreferences.create(
-                context,
-                PREFS_NAME,
-                masterKey,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
-        }
-
-        fun createCredentialPrefs(context: Context): SharedPreferences = try {
-            createEncryptedPrefs(context)
-        } catch (e: Exception) {
-            Timber.e(e, "NavidromeAccounts: EncryptedSharedPreferences unreadable, deleting and recreating")
-            context.deleteSharedPreferences(PREFS_NAME)
-            try {
-                createEncryptedPrefs(context)
-            } catch (e2: Exception) {
-                Timber.e(e2, "NavidromeAccounts: Encrypted prefs unavailable, falling back to plain")
-                context.getSharedPreferences("${PREFS_NAME}_plain", Context.MODE_PRIVATE)
-            }
-        }
     }
 }
